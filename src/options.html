@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ADHD Stop — Options</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+        max-width: 40rem;
+        margin: 2rem auto;
+        padding: 0 1.25rem;
+        line-height: 1.5;
+      }
+      h1 {
+        font-size: 1.4rem;
+      }
+      section {
+        margin-top: 2rem;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+      }
+      .row {
+        display: flex;
+        gap: 0.5rem;
+      }
+      .row.narrow {
+        align-items: center;
+      }
+      .row.narrow input[type="number"] {
+        width: 6rem;
+      }
+      .suffix {
+        color: #888;
+      }
+      .sublabel {
+        margin: -0.25rem 0 0.6rem;
+        font-size: 0.85rem;
+        color: #888;
+      }
+      input[type="number"] {
+        padding: 0.6rem 0.7rem;
+        font-size: 1rem;
+        box-sizing: border-box;
+        border: 1px solid #999;
+        border-radius: 6px;
+        background: Canvas;
+        color: CanvasText;
+      }
+      input[type="text"],
+      textarea {
+        width: 100%;
+        padding: 0.6rem 0.7rem;
+        font-size: 1rem;
+        box-sizing: border-box;
+        border: 1px solid #999;
+        border-radius: 6px;
+        background: Canvas;
+        color: CanvasText;
+      }
+      textarea {
+        min-height: 5rem;
+        resize: vertical;
+      }
+      button {
+        padding: 0.6rem 1rem;
+        font-size: 0.95rem;
+        border: none;
+        border-radius: 6px;
+        background: #2563eb;
+        color: white;
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      button.secondary {
+        background: #6b7280;
+      }
+      button:hover {
+        opacity: 0.9;
+      }
+      ul {
+        list-style: none;
+        padding: 0;
+        margin: 1rem 0 0;
+      }
+      li {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #ddd;
+        border-radius: 6px;
+        margin-bottom: 0.4rem;
+      }
+      li button {
+        background: transparent;
+        color: #dc2626;
+        font-weight: 600;
+        padding: 0.2rem 0.5rem;
+      }
+      .empty {
+        color: #888;
+        font-style: italic;
+      }
+      .saved {
+        color: #16a34a;
+        font-size: 0.85rem;
+        margin-left: 0.5rem;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .saved.show {
+        opacity: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>ADHD Stop — Settings</h1>
+    <p>
+      Arm or disarm blocking with the toolbar button. Here you manage which
+      sites get blocked and what the reminder says.
+    </p>
+
+    <section>
+      <label for="domain-input">Blocked domains</label>
+      <div class="row">
+        <input
+          type="text"
+          id="domain-input"
+          placeholder="e.g. youtube.com"
+          autocomplete="off"
+        />
+        <button id="add-btn">Add</button>
+      </div>
+      <ul id="domain-list"></ul>
+    </section>
+
+    <section>
+      <label for="message-input"
+        >Reminder message<span id="msg-saved" class="saved">saved ✓</span></label
+      >
+      <textarea
+        id="message-input"
+        placeholder="What should the blocked page say?"
+      ></textarea>
+    </section>
+
+    <section>
+      <label for="break-input"
+        >Break length<span id="break-saved" class="saved">saved ✓</span></label
+      >
+      <p class="sublabel">
+        How long "Take a break" unblocks a site. The page slowly turns grayscale
+        as the break runs out.
+      </p>
+      <div class="row narrow">
+        <input
+          type="number"
+          id="break-input"
+          min="1"
+          max="120"
+          step="1"
+        />
+        <span class="suffix">minutes</span>
+      </div>
+    </section>
+
+    <script src="options.js"></script>
+  </body>
+</html>

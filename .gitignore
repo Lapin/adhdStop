@@ -1,0 +1,14 @@
+# macOS
+.DS_Store
+
+# Editors
+.vscode/
+.idea/
+*.swp
+
+# Packaged extension
+*.zip
+web-ext-artifacts/
+
+# Node (only if you add tooling later)
+node_modules/
