@@ -1,24 +1,16 @@
 // ADHD Stop — background service worker
 // Owns the on/off state, the per-domain "break" timers, and rewrites the
 // declarativeNetRequest block rules whenever any of that changes.
+// Setting keys and defaults come from settings.js (DEFAULT_SETTINGS /
+// getSettings), shared with the options and blocked pages.
 
-const DEFAULT_STATE = {
-  enabled: false,
-  domains: [],
-  message:
-    "Please don't get distracted. Go do the thing you actually opened the laptop for.",
-  breakMinutes: 5,
-};
+importScripts("settings.js");
 
 // The blocked page lives inside the extension; we redirect matching requests to it.
 const BLOCK_PAGE = chrome.runtime.getURL("blocked.html");
 
 // Alarms that end a break are named "break:<domain>".
 const BREAK_ALARM_PREFIX = "break:";
-
-async function getState() {
-  return chrome.storage.local.get(DEFAULT_STATE);
-}
 
 // Active breaks live in session storage: { [domain]: endTimeMs }.
 // Session storage is cleared when the browser closes and survives the service
@@ -43,6 +35,18 @@ async function setBreakTabs(breakTabs) {
   await chrome.storage.session.set({ breakTabs });
 }
 
+// How long each break was set for: { [domain]: totalMs }. The block page can
+// override the default length, so the overlay needs the actual duration to
+// pace its countdown/grayscale ramp.
+async function getBreakTotals() {
+  const { breakTotals } = await chrome.storage.session.get({ breakTotals: {} });
+  return breakTotals;
+}
+
+async function setBreakTotals(breakTotals) {
+  await chrome.storage.session.set({ breakTotals });
+}
+
 // Turn "youtube.com" (or a pasted URL) into a bare, lowercased hostname.
 function normalizeDomain(input) {
   let d = (input || "").trim().toLowerCase();
@@ -63,7 +67,7 @@ function normalizedDomains(domains) {
 // breaks. A domain that's on an active break gets no rule, so it's reachable.
 async function syncRules() {
   const [{ enabled, domains }, breaks] = await Promise.all([
-    getState(),
+    getSettings(),
     getBreaks(),
   ]);
   const now = Date.now();
@@ -105,7 +109,7 @@ async function syncRules() {
 
 // Reflect on/off state on the toolbar icon with a small badge.
 async function syncBadge() {
-  const { enabled } = await getState();
+  const { enabled } = await getSettings();
   await chrome.action.setBadgeText({ text: enabled ? "ON" : "" });
   await chrome.action.setBadgeBackgroundColor({ color: "#d33" });
   await chrome.action.setTitle({
@@ -121,18 +125,26 @@ async function refresh() {
 }
 
 // Start a break for one domain: record its end time, drop its block rule, and
-// set an alarm to restore the rule when the break ends.
-async function startBreak(rawDomain, tabId) {
+// set an alarm to restore the rule when the break ends. The block page may
+// pass its own duration; otherwise the settings default applies.
+async function startBreak(rawDomain, tabId, requestedMinutes) {
   const domain = normalizeDomain(rawDomain);
   if (!domain) return { ok: false, error: "empty domain" };
 
-  const { breakMinutes } = await getState();
-  const minutes = Number(breakMinutes) > 0 ? Number(breakMinutes) : 5;
-  const endTime = Date.now() + minutes * 60 * 1000;
+  const { breakMinutes } = await getSettings();
+  const fallback = Number(breakMinutes) > 0 ? Number(breakMinutes) : 5;
+  const requested = Math.floor(Number(requestedMinutes));
+  const minutes = requested > 0 ? Math.min(120, requested) : fallback;
+  const totalMs = minutes * 60 * 1000;
+  const endTime = Date.now() + totalMs;
 
   const breaks = await getBreaks();
   breaks[domain] = endTime;
   await setBreaks(breaks);
+
+  const breakTotals = await getBreakTotals();
+  breakTotals[domain] = totalMs;
+  await setBreakTotals(breakTotals);
 
   // Remember which tab this break belongs to, so closing it or navigating
   // away ends the break early.
@@ -162,6 +174,11 @@ async function endBreak(domain) {
     delete breakTabs[domain];
     await setBreakTabs(breakTabs);
   }
+  const breakTotals = await getBreakTotals();
+  if (domain in breakTotals) {
+    delete breakTotals[domain];
+    await setBreakTotals(breakTotals);
+  }
   await chrome.alarms.clear(BREAK_ALARM_PREFIX + domain);
   await refresh();
 }
@@ -173,7 +190,9 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "startBreak") {
       // sender.tab is the block page's tab — the same tab we'll watch for
       // close/navigation to end the break.
-      sendResponse(await startBreak(msg.domain, sender.tab && sender.tab.id));
+      sendResponse(
+        await startBreak(msg.domain, sender.tab && sender.tab.id, msg.minutes)
+      );
       return;
     }
     if (msg?.type === "endBreak") {
@@ -190,8 +209,11 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (msg?.type === "getBreak") {
       // The overlay passes its page host; we find the matching break, if any.
       const host = normalizeDomain(msg.host);
-      const { enabled, breakMinutes } = await getState();
-      const breaks = await getBreaks();
+      const { enabled, breakMinutes } = await getSettings();
+      const [breaks, breakTotals] = await Promise.all([
+        getBreaks(),
+        getBreakTotals(),
+      ]);
       // A page host like "m.youtube.com" should match a break on "youtube.com".
       const match = Object.keys(breaks).find(
         (d) => host === d || host.endsWith("." + d)
@@ -200,7 +222,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       sendResponse({
         enabled,
         endTime: match ? breaks[match] : null,
-        totalMs: minutes * 60 * 1000,
+        totalMs: (match && breakTotals[match]) || minutes * 60 * 1000,
       });
       return;
     }
@@ -252,7 +274,7 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo) => {
 
 // Clicking the toolbar button flips the switch.
 chrome.action.onClicked.addListener(async () => {
-  const { enabled } = await getState();
+  const { enabled } = await getSettings();
   await chrome.storage.local.set({ enabled: !enabled });
   await refresh();
 });
@@ -268,7 +290,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
 // Seed defaults on install and make sure rules/badge match on startup.
 chrome.runtime.onInstalled.addListener(async () => {
   const current = await chrome.storage.local.get(null);
-  const seeded = { ...DEFAULT_STATE, ...current };
+  const seeded = { ...DEFAULT_SETTINGS, ...current };
   await chrome.storage.local.set(seeded);
   await refresh();
 });

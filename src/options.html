@@ -99,11 +99,37 @@
         border-radius: 6px;
         margin-bottom: 0.4rem;
       }
-      li button {
+      /* Keep the hidden attribute working even on elements whose display
+         is set here (author CSS otherwise overrides the UA's [hidden]). */
+      [hidden] {
+        display: none !important;
+      }
+      li .row-actions {
+        display: flex;
+        gap: 0.15rem;
+        flex-shrink: 0;
+      }
+      li .icon-btn {
         background: transparent;
-        color: #dc2626;
-        font-weight: 600;
-        padding: 0.2rem 0.5rem;
+        color: inherit;
+        border: none;
+        padding: 0.15rem 0.35rem;
+        font-size: 0.95rem;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      li .icon-btn:hover {
+        background: rgba(127, 127, 127, 0.18);
+      }
+      li .edit-input {
+        flex: 1;
+        margin-right: 0.5rem;
+        padding: 0.35rem 0.5rem;
+        font-size: 0.95rem;
+        border: 1px solid #999;
+        border-radius: 4px;
+        background: Canvas;
+        color: CanvasText;
       }
       .empty {
         color: #888;
@@ -118,6 +144,53 @@
       }
       .saved.show {
         opacity: 1;
+      }
+      .feature-head {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        cursor: pointer;
+      }
+      .feature-body {
+        transition: opacity 0.15s;
+      }
+      .feature-body.off {
+        opacity: 0.45;
+        pointer-events: none;
+      }
+      .check {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 400;
+        margin-top: 0.6rem;
+      }
+      .stat-row {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin-bottom: 0.35rem;
+      }
+      .stat-label {
+        width: 13rem;
+        flex-shrink: 0;
+        font-size: 0.9rem;
+      }
+      .stat-bar {
+        height: 0.7rem;
+        background: #2563eb;
+        border-radius: 4px;
+      }
+      .stat-count {
+        font-size: 0.85rem;
+        color: #888;
+        white-space: nowrap;
+      }
+      #visit-stats {
+        font-size: 0.9rem;
+      }
+      #clear-stats {
+        margin-top: 1rem;
       }
     </style>
   </head>
@@ -143,35 +216,90 @@
     </section>
 
     <section>
-      <label for="message-input"
-        >Reminder message<span id="msg-saved" class="saved">saved ✓</span></label
-      >
-      <textarea
-        id="message-input"
-        placeholder="What should the blocked page say?"
-      ></textarea>
-    </section>
-
-    <section>
-      <label for="break-input"
-        >Break length<span id="break-saved" class="saved">saved ✓</span></label
-      >
-      <p class="sublabel">
-        How long "Take a break" unblocks a site. The page slowly turns grayscale
-        as the break runs out.
-      </p>
-      <div class="row narrow">
-        <input
-          type="number"
-          id="break-input"
-          min="1"
-          max="120"
-          step="1"
-        />
-        <span class="suffix">minutes</span>
+      <label class="feature-head">
+        <input type="checkbox" id="feat-message" />
+        Reminder message<span id="msg-saved" class="saved">saved ✓</span>
+      </label>
+      <div class="feature-body" id="message-body">
+        <textarea
+          id="message-input"
+          placeholder="What should the blocked page say?"
+        ></textarea>
       </div>
     </section>
 
+    <section>
+      <label class="feature-head">
+        <input type="checkbox" id="feat-break" />
+        Take a break<span id="break-saved" class="saved">saved ✓</span>
+      </label>
+      <p class="sublabel">
+        Lets you unblock a site from the blocked page. The page slowly turns
+        grayscale as the break runs out.
+      </p>
+      <div class="feature-body" id="break-body">
+        <div class="row narrow">
+          <input
+            type="number"
+            id="break-input"
+            min="1"
+            max="120"
+            step="1"
+          />
+          <span class="suffix">minutes by default</span>
+        </div>
+        <label class="check">
+          <input type="checkbox" id="feat-delay" />
+          <span>10-second pause before the break button unlocks</span>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <label class="feature-head">
+        <input type="checkbox" id="feat-escape" />
+        "What were you escaping from?" check-in
+      </label>
+      <p class="sublabel">
+        One-tap answers shown on the blocked page. Customize them to match
+        your own triggers.
+      </p>
+      <div class="feature-body" id="escape-body">
+        <div class="row">
+          <input
+            type="text"
+            id="reason-input"
+            placeholder="e.g. Avoiding a boring email"
+            autocomplete="off"
+          />
+          <button id="add-reason-btn">Add</button>
+        </div>
+        <ul id="reason-list"></ul>
+      </div>
+    </section>
+
+    <section>
+      <label class="feature-head">
+        <input type="checkbox" id="feat-visits" />
+        Visit counter
+      </label>
+      <p class="sublabel">
+        Shows "3rd visit today · 14 this week" on the blocked page.
+      </p>
+    </section>
+
+    <section>
+      <label>Escape stats</label>
+      <p class="sublabel">
+        Logged from the blocked page. Bars are the last 7 days; totals in
+        parentheses are all time.
+      </p>
+      <p id="visit-stats"></p>
+      <div id="reason-stats"></div>
+      <button id="clear-stats" class="secondary">Clear stats</button>
+    </section>
+
+    <script src="settings.js"></script>
     <script src="options.js"></script>
   </body>
 </html>
